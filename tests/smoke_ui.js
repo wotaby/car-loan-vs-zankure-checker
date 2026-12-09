@@ -1,0 +1,46 @@
+// Playwright 390px mobile UI smoke test. Usage: node smoke_ui.js <root>
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const root = process.argv[2];
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
+const srv = http.createServer((q, s) => {
+  const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]);
+  fs.readFile(f, (e, d) => { if (e) { s.writeHead(404); s.end(); } else { s.writeHead(200, { 'Content-Type': mime[path.extname(f)] || 'text/plain' }); s.end(d); } });
+});
+let bad = 0;
+const ck = (n, c, d) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' ' + (d || ''))); if (!c) bad++; };
+srv.listen(0, '127.0.0.1', async () => {
+  const url = `http://127.0.0.1:${srv.address().port}/index.html`;
+  const b = await chromium.launch();
+  const errs = [];
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const pg = await ctx.newPage();
+  pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  pg.on('pageerror', e => errs.push(String(e)));
+  await pg.goto(url);
+  ck('UI renders summary cards', (await pg.locator('#summary .sc').count()) >= 4);
+  ck('UI no horizontal scroll', await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await pg.click('[data-preset="350"]');
+  ck('UI preset sets price', (await pg.inputValue('#vehicle_price')) === '3500000');
+  await pg.fill('#vehicle_price', '3000000'); await pg.fill('#down_payment', '500000');
+  await pg.selectOption('#years', '3'); await pg.fill('#bank_rate', '3.5'); await pg.fill('#zankure_rate', '2.9'); await pg.fill('#residual_amount', '1350000');
+  const tbl = await pg.innerText('#cmp');
+  ck('UI T05 values in table', tbl.includes('3,169,580円') && tbl.includes('3,137,180円'), tbl);
+  ck('UI reversal warning', (await pg.innerText('#warns')).includes('逆転現象'));
+  ck('UI no horizontal scroll after input', await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await pg.reload();
+  ck('UI localStorage restore', (await pg.inputValue('#bank_rate')) === '3.5');
+  ck('UI storage key', (await pg.evaluate(() => localStorage.getItem('car_loan_vs_zankure_checker_v1'))) !== null);
+  await pg.click('[data-nisa="5"]');
+  ck('UI nisa card', (await pg.innerText('#summary')).includes('運用'));
+  await pg.click('#reset');
+  ck('UI reset defaults', (await pg.inputValue('#bank_rate')) === '2.95' && (await pg.inputValue('#nisa_return')) === '0');
+  await pg.click('#copy'); await pg.waitForTimeout(200);
+  const clip = await pg.evaluate(() => navigator.clipboard.readText());
+  ck('UI copy checklist', clip.includes('営業担当に確認する5項目'));
+  await pg.fill('#vehicle_price', ''); await pg.fill('#bank_rate', '');
+  ck('UI empty input no crash', (await pg.locator('#summary .sc').count()) >= 1);
+  ck('UI console errors 0', errs.length === 0, JSON.stringify(errs));
+  await b.close(); srv.close();
+  process.exit(bad ? 1 : 0);
+});

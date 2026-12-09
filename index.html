@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>残クレ vs 銀行ローン vs 現金一括 実質総支払＆最終回トラップ診断</title>
+<meta name="description" content="残価設定クレジット・銀行マイカーローン・ディーラーローン・現金一括の実質総支払と、最終回(返却・買取・再クレジット)のトラップを無料で試算。入力はブラウザ内だけで処理されます。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hdr">
+  <h1>残クレ vs 銀行ローン vs 現金一括<br><span>実質総支払＆最終回トラップ診断</span></h1>
+  <p class="lead">据置残価にも金利がかかる・返却時の追加精算・再クレジットの二重利息を、数字で見抜く。入力内容は端末内(localStorage)のみに保存され、送信されません。</p>
+</header>
+<main>
+<section class="card" aria-labelledby="s1">
+  <h2 id="s1">1. 車両・基本条件</h2>
+  <div class="presets" role="group" aria-label="車両プリセット">
+    <button type="button" data-preset="200">軽自動車(200万)<small>参考目安(2026年12月時点)</small></button>
+    <button type="button" data-preset="280">コンパクト(280万)<small>参考目安(2026年12月時点)</small></button>
+    <button type="button" data-preset="350">SUV・ミニバン(350万)<small>参考目安(2026年12月時点)</small></button>
+  </div>
+  <label>支払対象総額(円)<small>車両本体＋オプション＋諸費用。2026年4月以降は環境性能割0円</small><input type="number" inputmode="numeric" id="vehicle_price" min="0" step="10000"></label>
+  <label>頭金(円)<input type="number" inputmode="numeric" id="down_payment" min="0" step="10000"></label>
+  <label>比較・返済年数
+    <select id="years"><option value="3">3年(36回)</option><option value="4">4年(48回)</option><option value="5">5年(60回)</option></select>
+  </label>
+</section>
+
+<section class="card" aria-labelledby="s2">
+  <h2 id="s2">2. 金利・残価条件</h2>
+  <p class="note">初期値は<b>参考目安(2026年12月時点)</b>です。実際の見積書の数値に必ず上書きしてください。</p>
+  <label>銀行マイカーローン 実質年率(%)<small>参考目安 2.95</small><input type="number" inputmode="decimal" id="bank_rate" min="0" step="0.01"></label>
+  <label>ディーラー通常ローン 実質年率(%)<small>参考目安 6.20</small><input type="number" inputmode="decimal" id="dealer_rate" min="0" step="0.01"></label>
+  <label>残クレ 実質年率(%)<small>参考目安 5.60</small><input type="number" inputmode="decimal" id="zankure_rate" min="0" step="0.01"></label>
+  <label>残クレ 据置残価額(円)
+    <div class="presets small" role="group" aria-label="残価率">
+      <button type="button" data-rv="30">30%</button><button type="button" data-rv="40">40%</button><button type="button" data-rv="50">50%</button><button type="button" data-rv="60">60%</button>
+    </div>
+    <small>残価率ボタンは支払対象総額に対する割合を自動入力します(参考目安)。金額は直接上書きできます。</small>
+    <input type="number" inputmode="numeric" id="residual_amount" min="0" step="10000"></label>
+  <label>最終回「再クレジット」想定金利(%)<small>参考目安 5.90</small><input type="number" inputmode="decimal" id="refinance_rate" min="0" step="0.01"></label>
+  <label>再クレジット期間
+    <select id="refinance_months"><option value="12">12回</option><option value="24">24回</option><option value="36">36回</option></select>
+  </label>
+</section>
+
+<section class="card" aria-labelledby="s3">
+  <h2 id="s3">3. 残クレ満了時リスク(返却時の追加精算)</h2>
+  <label>想定年間走行距離(km/年)<input type="number" inputmode="numeric" id="annual_km" min="0" step="500"></label>
+  <label>契約 月間走行距離上限(km/月)<small>参考目安 1,000</small><input type="number" inputmode="numeric" id="km_limit_per_month" min="0" step="100"></label>
+  <label>走行超過単価(円/km)<small>参考目安: 軽5円 / コンパクト6円 / SUV・ミニバン7円</small><input type="number" inputmode="decimal" id="excess_fee_per_km" min="0" step="1"></label>
+  <label>返却時 見込減点数(点)<small>100点まで免責、超過1点=1,000円(参考目安)</small><input type="number" inputmode="numeric" id="body_deduction_points" min="0" step="10"></label>
+  <label>修復歴・事故による減額見込(円)<input type="number" inputmode="numeric" id="accident_penalty" min="0" step="10000"></label>
+</section>
+
+<section class="card" aria-labelledby="s4">
+  <h2 id="s4">4. 機会費用(任意・NISA比較)</h2>
+  <div class="presets small" role="group" aria-label="運用利回り">
+    <button type="button" data-nisa="0">比較しない</button><button type="button" data-nisa="3">3.0%</button><button type="button" data-nisa="5">5.0%</button>
+  </div>
+  <label>手元資金の想定運用利回り(年率%)<input type="number" inputmode="decimal" id="nisa_return" min="0" step="0.1"></label>
+  <p class="note">運用成果は保証されず、元本割れの可能性があります。仮定の利回りによる理論値です。</p>
+</section>
+
+<div class="actions">
+  <button type="button" id="reset" class="secondary">初期値リセット</button>
+  <button type="button" id="copy" class="primary">商談・比較チェックリストをコピー</button>
+</div>
+<p id="copyMsg" role="status" aria-live="polite" class="copymsg"></p>
+
+<section id="result" class="card" aria-live="polite" aria-labelledby="s5">
+  <h2 id="s5">診断結果</h2>
+  <div id="summary" class="summary"></div>
+  <div class="tablewrap"><table id="cmp"></table></div>
+  <div id="chart" class="chart" aria-label="総支払の内訳棒グラフ"></div>
+  <div id="warns"></div>
+</section>
+
+<section class="card">
+  <h2>もっと詳しく</h2>
+  <ul class="links">
+    <li><a href="https://note.com/wotaby" target="_blank" rel="noopener">ディーラー見積書から残クレの実質総支払を見抜く交渉チェックリスト＆銀行マイカーローン借換手順(note解説)</a></li>
+  </ul>
+  <p class="aff-title">購入と合わせて備える定番アイテム <span class="pr">[PR]</span></p>
+  <ul class="links">
+    <li><a href="https://www.amazon.co.jp/s?k=%E3%83%89%E3%83%A9%E3%82%A4%E3%83%96%E3%83%AC%E3%82%B3%E3%83%BC%E3%83%80%E3%83%BC+%E5%89%8D%E5%BE%8C&tag=henachokoo09-22" target="_blank" rel="noopener sponsored">前後ドライブレコーダーを探す(Amazon)</a></li>
+    <li><a href="https://www.amazon.co.jp/s?k=%E3%82%AB%E3%83%BC%E3%82%BB%E3%82%AD%E3%83%A5%E3%83%AA%E3%83%86%E3%82%A3&tag=henachokoo09-22" target="_blank" rel="noopener sponsored">カーセキュリティを探す(Amazon)</a></li>
+    <li><a href="https://www.amazon.co.jp/s?k=%E8%87%AA%E5%8B%95%E8%BB%8A%E3%83%AD%E3%83%BC%E3%83%B3+%E8%A7%A3%E8%AA%AC+%E6%9C%AC&tag=henachokoo09-22" target="_blank" rel="noopener sponsored">自動車ローン解説本を探す(Amazon)</a></li>
+  </ul>
+  <p class="aff-note">Amazonアソシエイト・プログラムの参加者として、適格販売により収入を得ています。</p>
+  <p class="aff-title">関連ツール</p>
+  <ul class="links">
+    <li><a href="https://wotaby.github.io/car-inspection-cost-checker/">車検費用チェッカー</a></li>
+    <li><a href="https://wotaby.github.io/auto-insurance-cost-checker/">任意自動車保険 費用チェッカー</a></li>
+  </ul>
+</section>
+</main>
+<footer class="ftr">
+  <p>本ツールは入力条件に基づく概算シミュレーションであり、実際の審査結果・契約条件・最終回査定額・投資運用成果を保証するものではありません。実際の契約時は販売店・金融機関の最新説明書および契約書(残価保証条件・中途解約条項・繰上返済手数料)を必ずご確認ください。金額は円未満を四捨五入しています。</p>
+  <p>契約トラブルでお困りの場合は <a href="https://www.caa.go.jp/policies/policy/local_cooperation/local_consumer_administration/hotline/" target="_blank" rel="noopener">消費者ホットライン188</a> へご相談ください。</p>
+  <p>参考: 国土交通省 令和8年度税制改正の大綱(環境性能割廃止) / 各行・各社公式の残価設定型ローン説明ページ。</p>
+</footer>
+<script src="calc.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
